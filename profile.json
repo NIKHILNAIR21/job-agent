@@ -1,0 +1,8 @@
+{
+  "titles": ["Frontend Engineer", "React Developer", "Next.js Developer"],
+  "skills": ["React.js", "Next.js", "TypeScript"],
+  "yearsExperience": 3,
+  "location": "Mumbai, India",
+  "workMode": "hybrid",
+  "minScore": 70
+}
