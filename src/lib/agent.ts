@@ -106,7 +106,7 @@ Candidate profile:
 - Skills: ${p.skills.join(", ")}
 - Experience: ${p.yearsExperience} years
 - Location: ${p.location}
-- Work mode wanted: ${p.workMode}
+- Work mode wanted: ${p.workMode}${p.resumeSummary ? `\n- Resume summary: ${p.resumeSummary}` : ""}
 
 How to work:
 1. Search several sources with varied queries: search_google_jobs for the candidate's location, search_remoteok for remote roles (skip it if work mode is onsite), and web_search for company career pages and Wellfound.

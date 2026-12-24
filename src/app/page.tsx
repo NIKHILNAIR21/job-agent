@@ -44,6 +44,9 @@ export default function Home() {
   const [serpKey, setSerpKey] = useState("");
   const [remember, setRemember] = useState(false);
   const [running, setRunning] = useState(false);
+  const [parsingResume, setParsingResume] = useState(false);
+  const [resumeName, setResumeName] = useState("");
+  const [resumeSummary, setResumeSummary] = useState("");
   const [message, setMessage] = useState("");
   const [log, setLog] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -88,33 +91,39 @@ export default function Home() {
     }
   }, [anthropicKey, serpKey, remember, ready]);
 
-  async function runSearch() {
-    setRunning(true);
-    setError("");
-    setMessage("");
-    setLog([]);
+  function getKeyHeaders(): Record<string, string> {
     const trimmedKey = anthropicKey.trim();
-    const keyHeaders: Record<string, string> = trimmedKey
+    return trimmedKey
       ? trimmedKey.startsWith("sk-ant-")
         ? { "x-anthropic-key": trimmedKey }
         : { "x-gemini-key": trimmedKey }
       : {};
+  }
+
+  async function runSearch(overrideForm?: Form, overrideSummary?: string) {
+    const f = overrideForm ?? form;
+    const summary = overrideSummary ?? resumeSummary;
+    setRunning(true);
+    setError("");
+    setMessage("");
+    setLog([]);
     try {
       const res = await fetch("/api/search", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...keyHeaders,
+          ...getKeyHeaders(),
           ...(serpKey.trim() ? { "x-serpapi-key": serpKey.trim() } : {}),
         },
         body: JSON.stringify({
-          titles: list(form.titles),
-          skills: list(form.skills),
-          yearsExperience: Number(form.yearsExperience) || 0,
-          location: form.location,
-          workMode: form.workMode,
-          minScore: Number(form.minScore) || 70,
-          model: form.model,
+          titles: list(f.titles),
+          skills: list(f.skills),
+          yearsExperience: Number(f.yearsExperience) || 0,
+          location: f.location,
+          workMode: f.workMode,
+          minScore: Number(f.minScore) || 70,
+          model: f.model,
+          ...(summary ? { resumeSummary: summary } : {}),
         }),
       });
       const data = await res.json().catch(() => null);
@@ -244,10 +253,60 @@ export default function Home() {
               <option value="claude-haiku-5-5">Haiku 5.5 (Anthropic)</option>
             </select>
           </label>
+          <label>Upload resume (.pdf, .docx, .txt, .md)
+            <input
+              type="file"
+              accept=".pdf,.docx,.txt,.md"
+              disabled={parsingResume || running || !ready}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                setParsingResume(true);
+                setError("");
+                setMessage("Reading resume…");
+                try {
+                  const fd = new FormData();
+                  fd.append("file", file);
+                  fd.append("model", form.model);
+                  const res = await fetch("/api/resume", {
+                    method: "POST",
+                    headers: getKeyHeaders(),
+                    body: fd,
+                  });
+                  const data = await res.json().catch(() => null);
+                  if (!res.ok || !data?.profile) throw new Error(data?.error ?? "Could not read resume.");
+                  const p = data.profile;
+                  const nextForm: Form = {
+                    ...form,
+                    titles: Array.isArray(p.titles) && p.titles.length ? p.titles.join(", ") : form.titles,
+                    skills: Array.isArray(p.skills) && p.skills.length ? p.skills.join(", ") : form.skills,
+                    yearsExperience: String(p.yearsExperience ?? form.yearsExperience),
+                    location: p.location || form.location,
+                    workMode: p.workMode || form.workMode,
+                  };
+                  setForm(nextForm);
+                  setResumeName(file.name);
+                  setResumeSummary(p.resumeSummary ?? "");
+                  setParsingResume(false);
+                  await runSearch(nextForm, p.resumeSummary ?? "");
+                } catch (err: any) {
+                  setError(err?.message ?? "Could not read resume.");
+                  setMessage("");
+                  setParsingResume(false);
+                }
+              }}
+            />
+          </label>
         </div>
+        {resumeName && (
+          <p className="note">
+            Loaded resume: <strong>{resumeName}</strong>{resumeSummary ? ` — ${resumeSummary}` : ""}
+          </p>
+        )}
         <div className="runrow">
-          <button className="btn" onClick={runSearch} disabled={running || !ready}>
-            {running ? "Searching the web…" : "Find new jobs"}
+          <button className="btn" onClick={() => runSearch()} disabled={running || parsingResume || !ready}>
+            {parsingResume ? "Reading resume…" : running ? "Searching the web…" : "Find new jobs"}
           </button>
           {running && <span className="hint">This takes 30 to 90 seconds.</span>}
           {message && <span className="ok" role="status">{message}</span>}

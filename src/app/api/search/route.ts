@@ -36,6 +36,7 @@ export async function POST(req: Request) {
       location: clean(body.location, 80),
       workMode: MODES.includes(body.workMode) ? body.workMode : "any",
       minScore: clamp(body.minScore, 0, 100, 70),
+      ...(clean(body.resumeSummary, 1500) ? { resumeSummary: clean(body.resumeSummary, 1500) } : {}),
     };
     if (profile.titles.length === 0) {
       return Response.json({ error: "Add at least one job title." }, { status: 400 });

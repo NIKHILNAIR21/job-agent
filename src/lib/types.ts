@@ -7,6 +7,7 @@ export interface Profile {
   location: string;
   workMode: WorkMode;
   minScore: number;
+  resumeSummary?: string;
 }
 
 export const STATUSES = [
